@@ -53,7 +53,7 @@ def token_required(f):
 
     return decorated
 
-DATABASE = "recipes.db"
+DATABASE = "temp_test.db"
 
 app = Flask(__name__)
 
@@ -103,6 +103,34 @@ def list_recipes():
     rows = get_db().execute("SELECT * FROM recipes ORDER BY id").fetchall()
     return jsonify([recipe_to_dict(r) for r in rows])
 
+
+@app.post("/register")
+def register():
+    data = request.get_json(silent=True)
+
+    if not data:
+        return jsonify({"error": "a JSON body is required"}), 400
+
+    email = data.get("email")
+    password = data.get("password")
+
+    if not email or not password:
+        return jsonify({"error": "email and password are required"}), 400
+
+    # hash the password using your helper
+    password_hash = hash_password(password)
+
+    db = get_db()
+    try:
+        cur = db.execute(
+            "INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)",
+            (email, email, password_hash),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "an account with that email already exists"}), 409
+
+    return jsonify({"id": cur.lastrowid, "email": email}), 201
 
 @app.get("/recipes/<int:recipe_id>")
 def get_recipe(recipe_id):
